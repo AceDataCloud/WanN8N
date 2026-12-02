@@ -17,7 +17,7 @@ In self-hosted n8n, sign in as an owner or admin. Open **Settings → Community 
 Sign in to Applications and copy the API key from the General Application card.
 
 1. Sign in at [Ace Data Cloud → Applications](https://platform.acedata.cloud/console/applications?utm_source=opensource&utm_medium=referral&utm_campaign=evergreen&utm_content=wann8n_readme_api_key).
-2. Open **General application** and copy its API key, or choose **Manage Keys → Create** for a separate n8n key.
+2. Find **General application**. If no key is shown on the card, select **Create API Key** first. Then copy its API key, or choose **Manage Keys → Create** for a separate n8n key.
 3. Check Wan access, current price for **Wan 2.6 Text to Video** at 720P for 5 seconds, and your balance. If you enable **Allowed APIs**, include `/wan/videos` and `/wan/tasks`. The optional n8n credential test also uses the read-only `/openai/models` metadata route.
 
 ![Copy a key or open Manage Keys](https://raw.githubusercontent.com/AceDataCloud/WanDify/04bcfeea981b4f5b4a3178d0119f94383c98b2fc/_assets/tutorial/get-api-key-en.png)

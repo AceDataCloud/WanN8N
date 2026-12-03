@@ -3,8 +3,13 @@ import type { IDataObject, IExecuteFunctions, INodeExecutionData, INodePropertie
 
 const models = [
   'wan2.6-t2v', 'wan2.6-i2v', 'wan2.6-i2v-flash', 'wan2.6-r2v',
+  'wan3.0-video',
 ];
 const resolutions = ['480P', '720P', '1080P'];
+const wan3MediaTypes = [
+  'first_frame', 'last_frame', 'reference_image', 'reference_video', 'reference_audio', 'file', 'link',
+];
+const wan3Ratios = ['adaptive', '16:9', '4:3', '1:1', '3:4', '9:16'];
 const privateFields = new Set([
   'request', 'request_body', 'user_id', 'actor_user_id', 'credential_id',
   'authorization_id', 'application_id', 'api_key', 'api_token', 'token',
@@ -39,23 +44,45 @@ const properties: INodeProperties[] = [
       { name: 'Wan 2.6 Image to Video', value: models[1] },
       { name: 'Wan 2.6 Image to Video Flash', value: models[2] },
       { name: 'Wan 2.6 Reference Video', value: models[3] },
+      { name: 'Wan 3.0 Video', value: models[4] },
     ],
     description: 'The model determines the current price and supported input modes',
   },
   {
     displayName: 'Prompt', name: 'prompt', type: 'string', default: '',
     typeOptions: { rows: 4 }, displayOptions: { show: { resource: ['video'] } },
-    description: 'Describe the video',
+    description: 'Describe the video; Wan 3.0 also accepts media without a prompt',
   },
   {
     displayName: 'Image URL', name: 'imageUrl', type: 'string', default: '',
-    displayOptions: { show: { resource: ['video'] } },
+    displayOptions: { show: { resource: ['video'], model: [models[0], models[1], models[2], models[3]] } },
     description: 'Public HTTPS first-frame image; required for image-to-video models',
   },
   {
     displayName: 'Reference Video URLs', name: 'referenceVideoUrls', type: 'string', default: '',
-    displayOptions: { show: { resource: ['video'] } },
+    displayOptions: { show: { resource: ['video'], model: [models[0], models[1], models[2], models[3]] } },
     description: 'One or two public HTTPS reference videos, separated by commas or new lines; required for reference-video model',
+  },
+  {
+    displayName: 'Media', name: 'wan3Media', type: 'fixedCollection', default: {},
+    placeholder: 'Add Media', typeOptions: { multipleValues: true },
+    displayOptions: { show: { resource: ['video'], model: [models[4]] } },
+    description: 'Up to 10 Wan 3.0 media inputs. Do not mix first or last frames with reference media, files, or links.',
+    options: [{
+      displayName: 'Media Item', name: 'items', values: [
+        {
+          displayName: 'Type', name: 'type', type: 'options', default: 'reference_image',
+          options: [
+            { name: 'File', value: 'file' }, { name: 'First Frame', value: 'first_frame' },
+            { name: 'Last Frame', value: 'last_frame' }, { name: 'Link', value: 'link' },
+            { name: 'Reference Audio', value: 'reference_audio' }, { name: 'Reference Image', value: 'reference_image' },
+            { name: 'Reference Video', value: 'reference_video' },
+          ],
+        },
+        { displayName: 'URL', name: 'url', type: 'string', default: '', required: true,
+          description: 'A media reference accessible to the Wan API' },
+      ],
+    }],
   },
   {
     displayName: 'Resolution', name: 'resolution', type: 'options', default: '720P',
@@ -67,14 +94,41 @@ const properties: INodeProperties[] = [
   },
   {
     displayName: 'Duration (Seconds)', name: 'duration', type: 'options', default: 5,
-    displayOptions: { show: { resource: ['video'] } },
+    displayOptions: { show: { resource: ['video'], model: [models[0], models[1], models[2], models[3]] } },
     options: [{ name: '5', value: 5 }, { name: '10', value: 10 }, { name: '15', value: 15 }],
     description: 'Video duration; price changes with duration',
   },
   {
+    displayName: 'Duration (Seconds)', name: 'wan3Duration', type: 'number', default: 5,
+    displayOptions: { show: { resource: ['video'], model: [models[4]] } },
+    typeOptions: { minValue: -1, maxValue: 30, numberPrecision: 0 },
+    description: 'An integer from 2 to 30, or -1 for smart duration. Price depends on actual duration.',
+  },
+  {
     displayName: 'Audio', name: 'audio', type: 'boolean', default: false,
     displayOptions: { show: { resource: ['video'] } },
-    description: 'Whether to generate audio with the video; this changes the price',
+    description: 'Whether to generate audio with the video; pricing depends on the selected model',
+  },
+  {
+    displayName: 'Options', name: 'wan3Options', type: 'collection', default: {}, placeholder: 'Add Option',
+    displayOptions: { show: { resource: ['video'], model: [models[4]] } },
+    options: [
+      {
+        displayName: 'Aspect Ratio', name: 'ratio', type: 'options', default: 'adaptive',
+        options: [
+          { name: '1:1', value: '1:1' }, { name: '16:9', value: '16:9' },
+          { name: '3:4', value: '3:4' }, { name: '4:3', value: '4:3' },
+          { name: '9:16', value: '9:16' }, { name: 'Adaptive', value: 'adaptive' },
+        ],
+      },
+      {
+        displayName: 'Seed', name: 'seed', type: 'number', default: 0,
+        typeOptions: { minValue: 0, maxValue: 2147483647, numberPrecision: 0 },
+        description: 'Random seed from 0 to 2147483647',
+      },
+      { displayName: 'Watermark', name: 'watermark', type: 'boolean', default: false,
+        description: 'Whether to add a watermark' },
+    ],
   },
   {
     displayName: 'Task ID', name: 'taskId', type: 'string', default: '', required: true,
@@ -129,9 +183,74 @@ function sameTaskId(left: string, right: string): boolean {
   return uuid.test(left) && uuid.test(right) ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 
+function wan3Media(value: unknown): IDataObject[] {
+  if (value === '' || value == null) return [];
+  if (typeof value !== 'object' || Array.isArray(value)) throw new UserError('Media must be a list of items');
+  const collection = object(value);
+  if (Object.keys(collection).some(key => key !== 'items')) throw new UserError('Media must use the listed items');
+  const items = collection.items ?? [];
+  if (!Array.isArray(items) || items.length > 10) throw new UserError('Provide at most 10 media items');
+  const media = items.map(item => {
+    const data = object(item);
+    if (typeof data.type !== 'string' || !wan3MediaTypes.includes(data.type))
+      throw new UserError('Select a supported media type');
+    if (typeof data.url !== 'string' || !data.url.trim()) throw new UserError('Each media item requires a URL');
+    return { type: data.type, url: data.url.trim() };
+  });
+  const count = (type: string): number => media.filter(item => item.type === type).length;
+  if (count('first_frame') > 1 || count('last_frame') > 1)
+    throw new UserError('Provide at most one first frame and one last frame');
+  if (count('reference_video') > 5 || count('reference_audio') > 5)
+    throw new UserError('Provide at most five reference videos and five reference audio items');
+  if (count('file') > 1 || count('link') > 1 || (count('file') && count('link')))
+    throw new UserError('Provide at most one file or one link, not both');
+  const frameMode = count('first_frame') + count('last_frame') > 0;
+  const referenceMode = media.some(item => item.type.startsWith('reference_') || item.type === 'file' || item.type === 'link');
+  if (frameMode && referenceMode) throw new UserError('Frames cannot be mixed with reference media, files, or links');
+  return media;
+}
+
+function wan3Body(get: (name: string) => unknown): IDataObject {
+  const prompt = text(get('prompt'), 'Prompt', 20000);
+  const media = wan3Media(get('wan3Media'));
+  if (!prompt && !media.length) throw new UserError('Provide a prompt or at least one media item');
+  const resolution = requiredText(get('resolution'), 'Resolution', 10);
+  if (!resolutions.includes(resolution)) throw new UserError('Select a supported resolution');
+  const duration = get('wan3Duration');
+  if (typeof duration !== 'number' || !Number.isInteger(duration) || (duration !== -1 && (duration < 2 || duration > 30)))
+    throw new UserError('Wan 3.0 duration must be -1 or an integer from 2 to 30');
+  const audio = get('audio');
+  if (typeof audio !== 'boolean') throw new UserError('Audio must be true or false');
+  const optionValue = get('wan3Options');
+  if (optionValue !== '' && optionValue != null && (typeof optionValue !== 'object' || Array.isArray(optionValue)))
+    throw new UserError('Options must be an object');
+  const options = object(optionValue);
+  if (Object.keys(options).some(key => !['ratio', 'seed', 'watermark'].includes(key)))
+    throw new UserError('Select supported Wan 3.0 options');
+  const body: IDataObject = { model: models[4], resolution, duration, audio, async: true };
+  if (prompt) body.prompt = prompt;
+  if (media.length) body.media = media;
+  if (options.ratio !== undefined) {
+    if (typeof options.ratio !== 'string' || !wan3Ratios.includes(options.ratio))
+      throw new UserError('Select a supported aspect ratio');
+    body.ratio = options.ratio;
+  }
+  if (options.seed !== undefined) {
+    if (typeof options.seed !== 'number' || !Number.isInteger(options.seed) || options.seed < 0 || options.seed > 2147483647)
+      throw new UserError('Seed must be an integer from 0 to 2147483647');
+    body.seed = options.seed;
+  }
+  if (options.watermark !== undefined) {
+    if (typeof options.watermark !== 'boolean') throw new UserError('Watermark must be true or false');
+    body.watermark = options.watermark;
+  }
+  return body;
+}
+
 export function videoBody(get: (name: string) => unknown): IDataObject {
   const model = requiredText(get('model'), 'Model', 80);
   if (!models.includes(model)) throw new UserError('Select a supported Wan Video model');
+  if (model === models[4]) return wan3Body(get);
   const prompt = requiredText(get('prompt'), 'Prompt', 4000);
   const image = text(get('imageUrl'), 'Image URL', 2048);
   const references = referenceVideos(get('referenceVideoUrls'));

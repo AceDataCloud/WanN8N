@@ -60,7 +60,13 @@ Compare the task's trace ID and time with [Ace Data Cloud usage history](https:/
 
 ## Other options and troubleshooting
 
-**Wan 2.6 Image to Video** and **Image to Video Flash** need one public HTTPS first-frame image. **Wan 2.6 Reference Video** needs one or two public HTTPS reference videos. The node validates model, input, duration and resolution before generation. **Task → Get Many** queries up to 50 existing task IDs without creating a video. Wan 3.0, additional generation controls and other Wan endpoints are not part of this first release; the previously tested Dify Wan 3.0 result must not be used as validation for these Wan 2.6 options.
+**Wan 2.6 Image to Video** and **Image to Video Flash** need one public HTTPS first-frame image. **Wan 2.6 Reference Video** needs one or two public HTTPS reference videos. Existing Wan 2.6 workflows keep the same parameters and requests.
+
+**Wan 3.0 Video** supports a text prompt, first and last frames, or reference media. To start from the existing flow, import the [Wan 3.0 quickstart](https://github.com/AceDataCloud/WanN8N/raw/refs/heads/main/examples/wan3-quickstart.json), assign the credential, check the current price, and run Create once. The result is a task ID; query that same ID until it finishes. This example does not validate a real Wan 3.0 generation or charge.
+
+For frame or reference input, add entries under **Media**, each with its type and a reference accessible to the API. Supply a prompt or at least one media item. You can use at most 10 media items: at most one first frame, one last frame, five reference videos and five reference audio items. Do not mix frames with reference media, files, or links; a file and link cannot be used together. The API also supports reference images, file and link types; supported formats depend on the input. Reference-video pricing includes actual input video seconds as well as output seconds.
+
+Wan 3.0 duration is an integer from 2 to 30 seconds or `-1` for smart duration. **Options** provides aspect ratio, seed and watermark. The audio switch controls generated sound separately from a reference-audio input. **Task → Get Many** queries up to 50 existing task IDs without creating a video. Other Wan endpoints and additional controls are outside this node's current scope. The previously tested Dify Wan 3.0 result is not an n8n call or proof of this release's real generation and billing.
 
 | What you see | What to check |
 | --- | --- |

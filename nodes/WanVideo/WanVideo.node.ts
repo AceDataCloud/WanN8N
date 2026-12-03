@@ -246,7 +246,7 @@ async function request(context: IExecuteFunctions, endpoint: string, body: IData
 export class WanVideo implements INodeType {
   description: INodeTypeDescription = {
     displayName: 'Wan Video', name: 'wanVideo',
-    icon: { light: 'file:icon.svg', dark: 'file:icon.dark.svg' },
+    icon: { light: 'file:icon.png', dark: 'file:icon.dark.png' },
     group: ['transform'], version: 1,
     subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
     description: 'Generate a Wan video and retrieve the same task until it finishes',

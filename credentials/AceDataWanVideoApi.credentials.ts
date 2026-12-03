@@ -4,7 +4,7 @@ export class AceDataWanVideoApi implements ICredentialType {
   name = 'aceDataWanVideoApi';
   displayName = 'Wan Video API';
   documentationUrl = 'https://github.com/AceDataCloud/WanN8N#credentials';
-  icon = 'file:../nodes/WanVideo/icon.svg' as const;
+  icon = 'file:../nodes/WanVideo/icon.png' as const;
   properties: INodeProperties[] = [{
     displayName: 'API Token', name: 'apiToken', type: 'string',
     typeOptions: { password: true }, default: '', required: true,

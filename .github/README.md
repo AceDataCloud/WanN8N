@@ -19,7 +19,7 @@ In self-hosted n8n, sign in as an owner or admin. Open **Settings → Community 
 Sign in to Applications and copy the API key from the General Application card.
 
 1. Sign in at [Ace Data Cloud → Applications](https://platform.acedata.cloud/console/applications?utm_source=github&utm_medium=referral&utm_campaign=evergreen&utm_content=wann8n_readme_api_key).
-2. Open **General application** and copy its API key, or choose **Manage Keys → Create** for a separate n8n key.
+2. Find **General application**. If no key is shown on the card, select **Create API Key** first. Then copy its API key, or choose **Manage Keys → Create** for a separate n8n key.
 3. Check Wan access, current price for **Wan 2.6 Text to Video** at 720P for 5 seconds, and your balance. If you enable **Allowed APIs**, include `/wan/videos` and `/wan/tasks`. The optional n8n credential test also uses the read-only `/openai/models` metadata route.
 
 ![Copy a key or open Manage Keys](https://raw.githubusercontent.com/AceDataCloud/WanDify/04bcfeea981b4f5b4a3178d0119f94383c98b2fc/_assets/tutorial/get-api-key-en.png)
@@ -56,13 +56,19 @@ Check the current price and balance before running. Keep **Retry On Fail** off a
 
 ### 5. Confirm the result and charge
 
-Open **Get Task** output. A completed video has `status=succeeded`, `finished=true`, `successful=true`, and a link in `videoUrls`. Open the returned link. If the task is still processing, **do not rerun the full workflow**: that would submit another paid video. Import the [query-only workflow](https://github.com/AceDataCloud/WanN8N/raw/refs/heads/main/examples/query-existing-task.json), replace its placeholder with the original task ID and execute it again later. The [bounded polling workflow](https://github.com/AceDataCloud/WanN8N/raw/refs/heads/main/examples/generate-and-wait.json) queries that same ID every 15 seconds for at most 30 minutes; it never resubmits Create.
+Open **Get Task** output. A completed video has `status=succeeded`, `finished=true`, `successful=true`, and a link in `videoUrls`. Success requires a numeric completion time and a documented `video_url`; a completed task without one is reported as failed. Results must match the requested task ID. Open the returned link. If the task is still processing, **do not rerun the full workflow**: that would submit another paid video. Import the [query-only workflow](https://github.com/AceDataCloud/WanN8N/raw/refs/heads/main/examples/query-existing-task.json), replace its placeholder with the original task ID and execute it again later. The [bounded polling workflow](https://github.com/AceDataCloud/WanN8N/raw/refs/heads/main/examples/generate-and-wait.json) queries that same ID every 15 seconds for at most 30 minutes; it never resubmits Create.
 
 Compare the task's trace ID and time with [Ace Data Cloud usage history](https://platform.acedata.cloud/console?utm_source=github&utm_medium=referral&utm_campaign=evergreen&utm_content=wann8n_readme_console). Any `cost.amount` is in **Credits**, not USD. Price varies by model, resolution, duration, audio option and your account package. A previously completed Dify example used **Wan 3.0**, a different model from this quickstart; it is not an n8n call or evidence that this Wan 2.6 workflow completed. A credentialed n8n result and matching bill have not yet been verified for this release.
 
 ## Other options and troubleshooting
 
-**Wan 2.6 Image to Video** and **Image to Video Flash** need one public HTTPS first-frame image. **Wan 2.6 Reference Video** needs one or two public HTTPS reference videos. The node validates model, input, duration and resolution before generation. **Task → Get Many** queries up to 50 existing task IDs without creating a video. Wan 3.0, additional generation controls and other Wan endpoints are not part of this first release; the previously tested Dify Wan 3.0 result must not be used as validation for these Wan 2.6 options.
+**Wan 2.6 Image to Video** and **Image to Video Flash** need one public HTTPS first-frame image. **Wan 2.6 Reference Video** needs one or two public HTTPS reference videos. Existing Wan 2.6 workflows keep the same parameters and requests.
+
+**Wan 3.0 Video** supports a text prompt, first and last frames, or reference media. To start from the existing flow, import the [Wan 3.0 quickstart](https://github.com/AceDataCloud/WanN8N/raw/refs/heads/main/examples/wan3-quickstart.json), assign the credential, check the current price, and run Create once. The result is a task ID; query that same ID until it finishes. This example does not validate a real Wan 3.0 generation or charge.
+
+For frame or reference input, add entries under **Media**, each with its type and a reference accessible to the API. Supply a prompt or at least one media item. You can use at most 10 media items: at most one first frame, one last frame, five reference videos and five reference audio items. Do not mix frames with reference media, files, or links; a file and link cannot be used together. The API also supports reference images, file and link types; supported formats depend on the input. Reference-video pricing includes actual input video seconds as well as output seconds.
+
+Wan 3.0 duration is an integer from 2 to 30 seconds or `-1` for smart duration. **Options** provides aspect ratio, seed and watermark. The audio switch controls generated sound separately from a reference-audio input. **Task → Get Many** queries up to 50 existing task IDs without creating a video. Other Wan endpoints and additional controls are outside this node's current scope. The previously tested Dify Wan 3.0 result is not an n8n call or proof of this release's real generation and billing.
 
 | What you see | What to check |
 | --- | --- |
@@ -74,3 +80,5 @@ Compare the task's trace ID and time with [Ace Data Cloud usage history](https:/
 | Video link fails | Wait for terminal success, then open the returned URL directly. |
 
 Each input item can create one paid task. The node never automatically retries or follows HTTP redirects, and task output omits known credential, request and internal routing fields. Process only media you are authorized to use. [Privacy](https://github.com/AceDataCloud/WanN8N/blob/main/PRIVACY.md) · [Report an issue](https://github.com/AceDataCloud/WanN8N/issues) · dev@acedata.cloud
+
+The node and credential use the existing Wan service artwork from the Ace Data Cloud service catalog, bundled in the package. This integration is maintained by Ace Data Cloud.

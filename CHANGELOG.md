@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.6
+
+- Add Wan 3.0 text, frame and reference-media generation with model-specific duration, aspect ratio, seed and watermark controls.
+- Preserve existing Wan 2.6 requests and the same-task retrieval behavior.
+
+## 0.1.5
+
+- Require a completed task, matching identity and video URL before reporting success, and use the Wan service artwork.
+
 ## 0.1.4
 
 - Clarify how to create the first API key from the General application card.

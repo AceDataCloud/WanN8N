@@ -72,3 +72,5 @@ Compare the task's trace ID and time with [Ace Data Cloud usage history](https:/
 | Video link fails | Wait for terminal success, then open the returned URL directly. |
 
 Each input item can create one paid task. The node never automatically retries or follows HTTP redirects, and task output omits known credential, request and internal routing fields. Process only media you are authorized to use. [Privacy](https://github.com/AceDataCloud/WanN8N/blob/main/PRIVACY.md) · [Report an issue](https://github.com/AceDataCloud/WanN8N/issues) · dev@acedata.cloud
+
+The node and credential use the existing Wan service artwork from the Ace Data Cloud service catalog, bundled in the package. This integration is maintained by Ace Data Cloud.

@@ -124,6 +124,11 @@ function taskIds(value: unknown): string[] {
   return ids.map(id => requiredText(id, 'Task ID', 128));
 }
 
+function sameTaskId(left: string, right: string): boolean {
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  return uuid.test(left) && uuid.test(right) ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
+
 export function videoBody(get: (name: string) => unknown): IDataObject {
   const model = requiredText(get('model'), 'Model', 80);
   if (!models.includes(model)) throw new UserError('Select a supported Wan Video model');
@@ -167,7 +172,7 @@ function videoUrls(value: unknown): string[] {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (!node || typeof node !== 'object') return;
     for (const [key, item] of Object.entries(node)) {
-      if ((key === 'video_url' || key === 'url') && typeof item === 'string' && item.startsWith('https://'))
+      if (key === 'video_url' && typeof item === 'string' && item.startsWith('https://'))
         found.push(item);
       else if (item && typeof item === 'object') walk(item);
     }
@@ -179,27 +184,33 @@ function videoUrls(value: unknown): string[] {
 export function taskResult(record: IDataObject): IDataObject {
   const response = object(record.response);
   const data = publicData(response.data ?? response.content ?? record.data ?? record.content ?? response);
-  const items = Array.isArray(data) ? data : [];
-  const states = items.map(item => String(object(item).state ?? '').toLowerCase()).filter(Boolean);
-  const state = String(record.state ?? record.status ?? response.state ?? response.status ?? '').toLowerCase();
-  const unfinished = Object.prototype.hasOwnProperty.call(record, 'finished_at') && record.finished_at === null;
-  const failed = !unfinished && (response.success === false || record.success === false || Boolean(response.error ?? record.error)
-    || ['failed', 'error', 'cancelled', 'canceled', 'rejected'].includes(state)
-    || states.some(item => ['failed', 'error', 'cancelled', 'canceled', 'rejected'].includes(item)));
-  const urls = videoUrls(data);
-  const finished = Boolean(record.finished_at);
-  const complete = !failed && !unfinished && (
-    ['succeeded', 'success', 'completed', 'complete', 'succeed', 'finished'].includes(state)
-    || (states.length > 0 && states.every(item => ['succeeded', 'success', 'completed', 'complete', 'succeed', 'finished'].includes(item)))
-    || (finished && response.success === true && urls.length > 0));
+  const items = Array.isArray(data) ? data : [data];
+  const states = [record.state, record.status, response.state, response.status,
+    ...items.flatMap(item => [object(item).state, object(item).status])]
+    .filter((state): state is string => typeof state === 'string' && state.length > 0)
+    .map(state => state.toLowerCase());
+  const active = states.some(state => ['pending', 'queued', 'running', 'processing', 'in_progress', 'submitted'].includes(state));
+  const error = response.error ?? record.error;
+  const hasError = error !== null && typeof error === 'object' ? Object.keys(error).length > 0 : Boolean(error);
+  const hasFinishedAt = typeof record.finished_at === 'number' && Number.isFinite(record.finished_at);
+  const failed = hasError || states.some(state => ['failed', 'error', 'cancelled', 'canceled', 'rejected'].includes(state))
+    || (hasFinishedAt && (response.success === false || record.success === false));
+  const successSignal = response.success === true || record.success === true
+    || states.some(state => ['succeeded', 'success', 'completed', 'complete', 'succeed', 'finished'].includes(state));
+  const urls = videoUrls([data, publicData(response)]);
+  const terminal = hasFinishedAt && !failed && !active && successSignal;
+  const missingVideo = terminal && urls.length === 0;
+  const complete = terminal && !missingVideo;
   return {
     taskId: record.id ?? record.task_id ?? '',
-    status: failed ? 'failed' : complete ? 'succeeded' : 'processing',
-    finished: failed || complete,
-    successful: failed ? false : complete ? true : null,
+    status: failed || missingVideo ? 'failed' : complete ? 'succeeded' : 'processing',
+    finished: failed || missingVideo || complete,
+    successful: failed || missingVideo ? false : complete ? true : null,
     videoUrls: complete ? urls : [],
     data: complete ? data as IDataObject | IDataObject[] | null : null,
-    error: failed ? { code: 'task_failed', message: 'The task failed; inspect its task or trace ID.' } : null,
+    error: missingVideo
+      ? { code: 'missing_video', message: 'The completed task did not return a video URL.' }
+      : failed ? { code: 'task_failed', message: 'The task failed; inspect its task or trace ID.' } : null,
     traceId: record.trace_id ?? response.trace_id ?? null,
     cost: publicData(response.cost ?? null) as IDataObject | null,
   };
@@ -259,18 +270,26 @@ export class WanVideo implements INodeType {
         const resource = this.getNodeParameter('resource', index) as string;
         const operation = this.getNodeParameter('operation', index) as string;
         if (resource === 'task') {
-          const body: IDataObject = operation === 'get'
-            ? { action: 'retrieve', id: requiredText(this.getNodeParameter('taskId', index), 'Task ID', 128) }
-            : operation === 'getMany'
-              ? { action: 'retrieve_batch', ids: taskIds(this.getNodeParameter('taskIds', index)) }
-              : {};
-          if (!body.action) throw new UserError('Select a supported task operation');
+          let requestedIds: string[];
+          let body: IDataObject;
+          if (operation === 'get') {
+            requestedIds = [requiredText(this.getNodeParameter('taskId', index), 'Task ID', 128)];
+            body = { action: 'retrieve', id: requestedIds[0] };
+          } else if (operation === 'getMany') {
+            requestedIds = taskIds(this.getNodeParameter('taskIds', index));
+            body = { action: 'retrieve_batch', ids: requestedIds };
+          } else throw new UserError('Select a supported task operation');
           const result = await request(this, '/wan/tasks', body);
           const records = operation === 'getMany' ? result.items : [result];
           if (!Array.isArray(records)) throw new OperationalError('The service returned an unexpected task list');
           for (const item of records) {
             const record = object(item);
-            if (!record.id && !record.task_id) throw new OperationalError('The task was not found');
+            const id = record.id ?? record.task_id;
+            if (typeof id !== 'string' || !id.trim()) throw new OperationalError('The task was not found');
+            const resultId = object(record.response).task_id;
+            if (!requestedIds.some(requested => sameTaskId(requested, id))
+              || (resultId != null && (typeof resultId !== 'string' || !sameTaskId(id, resultId))))
+              throw new OperationalError('The service returned a different task ID');
             output.push({ json: taskResult(record), pairedItem: { item: index } });
           }
           continue;

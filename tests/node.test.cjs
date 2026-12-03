@@ -76,7 +76,7 @@ test('image and reference-video models send only their documented inputs', () =>
 });
 
 test('Get queries the original task and exposes only completed media', async () => {
-  const task = { id: 'video-1', finished_at: '2026-10-11T00:00:00Z',
+  const task = { id: 'video-1', finished_at: 1760140800,
     request: { prompt: 'private' }, credential_id: 'private',
     response: { success: true, trace_id: 'trace-1', data: [{ state: 'succeeded', video_url: 'https://example.com/video.mp4', supplier: 'private' }] } };
   const ctx = context([{ resource: 'task', operation: 'get', taskId: 'video-1' }], [task]);
@@ -107,9 +107,56 @@ test('pending is not complete; failed task does not expose media', () => {
   assert.equal(pending.status, 'processing');
   assert.equal(pending.finished, false);
   assert.deepEqual(pending.videoUrls, []);
-  const failed = taskResult({ id: 'video-2', finished_at: 'now', response: { success: false, data: [{ state: 'failed', video_url: 'https://example.com/bad.mp4' }] } });
+  const failed = taskResult({ id: 'video-2', finished_at: 1700000000, response: { success: false, data: [{ state: 'failed', video_url: 'https://example.com/bad.mp4' }] } });
   assert.equal(failed.status, 'failed');
   assert.deepEqual(failed.videoUrls, []);
+});
+
+test('success needs a numeric finish time and a documented video URL', () => {
+  for (const finished_at of [undefined, null, '1700000000', NaN, Infinity]) {
+    const result = taskResult({ id: 'a', finished_at, response: { success: true, state: 'completed', video_url: 'https://example.com/preview.mp4' } });
+    assert.equal(result.status, 'processing');
+    assert.equal(result.finished, false);
+    assert.equal(result.data, null);
+    assert.deepEqual(result.videoUrls, []);
+  }
+  const active = taskResult({ id: 'a', finished_at: 1700000000, response: { success: true, data: { status: 'running', video_url: 'https://example.com/preview.mp4' } } });
+  assert.equal(active.status, 'processing');
+  for (const data of [{}, { thumbnail: { url: 'https://example.com/image.jpg' } }]) {
+    const result = taskResult({ id: 'a', finished_at: 1700000000, response: { success: true, state: 'completed', data } });
+    assert.equal(result.status, 'failed');
+    assert.equal(result.successful, false);
+    assert.equal(result.error.code, 'missing_video');
+    assert.deepEqual(result.videoUrls, []);
+  }
+  const failed = taskResult({ id: 'a', response: { error: { code: 'rejected' } } });
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.error.code, 'task_failed');
+});
+
+test('single and batch queries reject different outer or response task IDs', async () => {
+  for (const record of [
+    { id: 'other', response: { task_id: 'other' } },
+    { id: 'expected', response: { task_id: 'other' } },
+  ]) {
+    const ctx = context([{ resource: 'task', operation: 'get', taskId: 'expected' }], [record]);
+    await assert.rejects(node.execute.call(ctx), /different task ID/);
+    assert.equal(ctx.calls.length, 1);
+  }
+  const batch = context([{ resource: 'task', operation: 'getMany', taskIds: 'one,two' }], [
+    { items: [{ id: 'one' }, { id: 'other' }] },
+  ]);
+  await assert.rejects(node.execute.call(batch), /different task ID/);
+  const reordered = context([{ resource: 'task', operation: 'getMany', taskIds: 'one,two,three' }], [
+    { items: [{ id: 'three' }, { id: 'one' }] },
+  ]);
+  const [items] = await node.execute.call(reordered);
+  assert.deepEqual(items.map(item => item.json.taskId), ['three', 'one']);
+  const uuid = 'abcdef12-3456-7890-abcd-ef1234567890';
+  const mixedCase = context([{ resource: 'task', operation: 'get', taskId: uuid.toUpperCase() }], [
+    { id: uuid, response: { task_id: uuid.toUpperCase() } },
+  ]);
+  assert.equal((await node.execute.call(mixedCase))[0][0].json.taskId, uuid);
 });
 
 test('Get Many uses the task query endpoint without generation', async () => {

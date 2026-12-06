@@ -22,8 +22,6 @@ Sign in to Applications and copy the API key from the General Application card.
 
 ![Copy a key or open Manage Keys](https://raw.githubusercontent.com/AceDataCloud/WanDify/04bcfeea981b4f5b4a3178d0119f94383c98b2fc/_assets/tutorial/get-api-key-en.png)
 
-![Create a separate key](https://raw.githubusercontent.com/AceDataCloud/WanDify/04bcfeea981b4f5b4a3178d0119f94383c98b2fc/_assets/tutorial/create-api-key-en.png)
-
 Copy only the application token. Do not add `Bearer ` or quotation marks, and do not use a platform management token. Keep the token out of workflow exports and screenshots.
 
 ### 3. Save the credential in n8n

@@ -78,3 +78,7 @@ Wan 3.0 duration is an integer from 2 to 30 seconds or `-1` for smart duration. 
 Each input item can create one paid task. The node never automatically retries or follows HTTP redirects, and task output omits known credential, request and internal routing fields. Process only media you are authorized to use. [Privacy](https://github.com/AceDataCloud/WanN8N/blob/main/PRIVACY.md) · [Report an issue](https://github.com/AceDataCloud/WanN8N/issues) · dev@acedata.cloud
 
 The node and credential use the existing Wan service artwork from the Ace Data Cloud service catalog, bundled in the package. This integration is maintained by Ace Data Cloud.
+
+## HappyWan Standard
+
+Select **HappyWan Standard** to generate 2–45 seconds from text, frames or reference media. The HappyWan mode, output format and last-frame controls are available on Video → Create. Use the original task ID with Task → Get.

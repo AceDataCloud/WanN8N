@@ -290,3 +290,10 @@ test('credential is masked and tested on free metadata route', async () => {
   await assert.rejects(node.execute.call(ctx), /credential is required/i);
   assert.equal(ctx.calls.length, 0);
 });
+
+test('HappyWan sends editing options and supports 45 seconds', () => {
+  const request = body({...wan3, model:'happywan', wan3Duration:45, wan3Options:{ratio:'21:9'}, happywanFormat:'mov', happywanLastFrame:true});
+  assert.equal(request.model, 'happywan'); assert.equal(request.duration,45);
+  assert.equal(request.output_format,'mov'); assert.equal(request.return_last_frame,true);
+  assert.equal(request.ratio,'21:9'); assert.equal(request.async,true);
+});

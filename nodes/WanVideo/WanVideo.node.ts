@@ -3,8 +3,10 @@ import type { IDataObject, IExecuteFunctions, INodeExecutionData, INodePropertie
 
 const models = [
   'wan2.6-t2v', 'wan2.6-i2v', 'wan2.6-i2v-flash', 'wan2.6-r2v',
-  'wan3.0-video', 'happywan',
+  'wan3.0-video', 'happywan', 'happywan-prime', 'wan3.0-video-prime',
 ];
+const happyWanModels = ['happywan', 'happywan-prime'];
+const allInOneModels = [...happyWanModels, 'wan3.0-video', 'wan3.0-video-prime'];
 const resolutions = ['480P', '720P', '1080P'];
 const wan3MediaTypes = [
   'first_frame', 'last_frame', 'reference_image', 'reference_video', 'reference_audio', 'file', 'link',
@@ -44,6 +46,8 @@ const properties: INodeProperties[] = [
       { name: 'Wan 2.6 Image to Video', value: models[1] },
       { name: 'Wan 2.6 Image to Video Flash', value: models[2] },
       { name: 'Wan 2.6 Reference Video', value: models[3] },
+      { name: 'HappyWan Prime', value: 'happywan-prime' },
+      { name: 'Wan 3 Prime', value: 'wan3.0-video-prime' },
       { name: 'HappyWan Standard', value: 'happywan' },
       { name: 'Wan 3.0 Video', value: models[4] },
     ],
@@ -67,7 +71,7 @@ const properties: INodeProperties[] = [
   {
     displayName: 'Media', name: 'wan3Media', type: 'fixedCollection', default: {},
     placeholder: 'Add Media', typeOptions: { multipleValues: true },
-    displayOptions: { show: { resource: ['video'], model: [models[4], 'happywan'] } },
+    displayOptions: { show: { resource: ['video'], model: allInOneModels } },
     description: 'Up to 10 Wan 3.0 or 70 HappyWan media inputs. Do not mix first or last frames with reference media, files, or links.',
     options: [{
       displayName: 'Media Item', name: 'items', values: [
@@ -101,7 +105,7 @@ const properties: INodeProperties[] = [
   },
   {
     displayName: 'Duration (Seconds)', name: 'wan3Duration', type: 'number', default: 5,
-    displayOptions: { show: { resource: ['video'], model: [models[4], 'happywan'] } },
+    displayOptions: { show: { resource: ['video'], model: allInOneModels } },
     typeOptions: { minValue: -1, maxValue: 45, numberPrecision: 0 },
     description: 'Wan 3.0 supports 2–30 seconds and HappyWan 2–45 seconds, or -1 for smart duration. Price depends on actual duration.',
   },
@@ -112,7 +116,7 @@ const properties: INodeProperties[] = [
   },
   {
     displayName: 'Options', name: 'wan3Options', type: 'collection', default: {}, placeholder: 'Add Option',
-    displayOptions: { show: { resource: ['video'], model: [models[4], 'happywan'] } },
+    displayOptions: { show: { resource: ['video'], model: allInOneModels } },
     options: [
       {
         displayName: 'Aspect Ratio', name: 'ratio', type: 'options', default: 'adaptive',
@@ -133,17 +137,17 @@ const properties: INodeProperties[] = [
   },
   {
     displayName: 'HappyWan Mode', name: 'happywanMode', type: 'options', default: 'auto',
-    displayOptions: { show: { resource: ['video'], model: ['happywan'] } },
+    displayOptions: { show: { resource: ['video'], model: happyWanModels } },
     options: [{name:'Auto',value:'auto'}, {name:'Edit',value:'edit'}, {name:'Extend',value:'extend'}, {name:'Reference',value:'reference'}],
   },
   {
     displayName: 'Output Format', name: 'happywanFormat', type: 'options', default: 'mp4',
-    displayOptions: { show: { resource: ['video'], model: ['happywan'] } },
+    displayOptions: { show: { resource: ['video'], model: happyWanModels } },
     options: [{name:'MOV',value:'mov'}, {name:'MP4',value:'mp4'}],
   },
   {
     displayName: 'Return Last Frame', name: 'happywanLastFrame', type: 'boolean', default: false,
-    displayOptions: { show: { resource: ['video'], model: ['happywan'] } },
+    displayOptions: { show: { resource: ['video'], model: happyWanModels } },
     description: 'Whether to return the last frame of the generated video',
   },
   {
@@ -228,7 +232,7 @@ function wan3Media(value: unknown, happyWan: boolean): IDataObject[] {
 }
 
 function wan3Body(get: (name: string) => unknown, model: string): IDataObject {
-  const happyWan = model === 'happywan';
+  const happyWan = happyWanModels.includes(model);
   const prompt = text(get('prompt'), 'Prompt', happyWan ? 25000 : 20000);
   const media = wan3Media(get('wan3Media'), happyWan);
   if (!prompt && !media.length) throw new UserError('Provide a prompt or at least one media item');
@@ -278,7 +282,7 @@ function wan3Body(get: (name: string) => unknown, model: string): IDataObject {
 export function videoBody(get: (name: string) => unknown): IDataObject {
   const model = requiredText(get('model'), 'Model', 80);
   if (!models.includes(model)) throw new UserError('Select a supported Wan Video model');
-  if (model === models[4] || model === 'happywan') return wan3Body(get, model);
+  if (allInOneModels.includes(model)) return wan3Body(get, model);
   const prompt = requiredText(get('prompt'), 'Prompt', 4000);
   const image = text(get('imageUrl'), 'Image URL', 2048);
   const references = referenceVideos(get('referenceVideoUrls'));

@@ -82,3 +82,5 @@ The node and credential use the existing Wan service artwork from the Ace Data C
 ## HappyWan Standard
 
 Select **HappyWan Standard** to generate 2–45 seconds from text, frames or reference media. The HappyWan mode, output format and last-frame controls are available on Video → Create. Use the original task ID with Task → Get.
+
+Choose `happywan-prime` for accelerated HappyWan (up to 45 seconds) or `wan3.0-video-prime` for accelerated Wan 3 (up to 30 seconds). Both use the existing Wan task lookup.

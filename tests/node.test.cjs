@@ -297,3 +297,11 @@ test('HappyWan sends editing options and supports 45 seconds', () => {
   assert.equal(request.output_format,'mov'); assert.equal(request.return_last_frame,true);
   assert.equal(request.ratio,'21:9'); assert.equal(request.async,true);
 });
+
+test('Prime uses the selected model and the corresponding family contract', () => {
+  for (const [model, duration] of [['happywan-prime', 45], ['wan3.0-video-prime', 30]]) {
+    const result = body({...wan3, model, wan3Duration: duration, wan3Options: {}});
+    assert.equal(result.model, model); assert.equal(result.duration, duration);
+    assert.equal(result.reference_task_type, model === 'happywan-prime' ? 'auto' : undefined);
+  }
+});
